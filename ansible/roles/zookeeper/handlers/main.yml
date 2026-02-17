@@ -1,0 +1,5 @@
+- name: Restart Zookeeper
+  systemd:
+    name: zookeeper
+    state: restarted
+    daemon_reload: yes

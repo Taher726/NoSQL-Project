@@ -1,0 +1,27 @@
+- name: Setup Hadoop Cluster
+  hosts: hadoop_cluster
+  become: yes
+
+  pre_tasks:
+    - name: Wait for system to be ready
+      wait_for_connection:
+        timeout: 60
+  
+  roles:
+    - hadoop
+
+  post_tasks:
+    - name: Display completion message
+      debug:
+        msg: |
+          Hadoop installation complete on {{ inventory_hostname }}!
+          
+          To start the cluster, SSH to hadoop-master and run:
+            sudo su - hadoop
+            start-dfs.sh
+            start-yarn.sh 
+          
+          Web UIs:
+            - HDFS NameNode: http://192.168.10.10:9870
+            - YARN ResourceManager: http://192.168.10.10:8088
+      when: inventory_hostname == 'hadoop-master'

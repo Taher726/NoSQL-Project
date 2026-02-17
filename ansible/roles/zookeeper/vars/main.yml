@@ -1,0 +1,35 @@
+# Zookeepr version and download url
+zookeeper_version: "3.8.4"
+zookeeper_download_url: "https://archive.apache.org/dist/zookeeper/zookeeper-3.8.4/apache-zookeeper-3.8.4-bin.tar.gz"
+
+# installation paths
+zookeeper_home: "/opt/zookeeper"
+
+# Java settings
+java_home: "/usr/lib/jvm/java-8-openjdk-amd64"
+
+# Zookeeper directories
+zookeeper_data_dir: "/var/lib/zookeeper"
+zookeeper_log_dir: "/var/log/zookeeper"
+
+# Zookeeper user
+zookeeper_user: "zookeeper"
+zookeeper_group: "zookeeper"
+
+# Zookeeper ports
+zookeeper_client_port: 2181
+zookeeper_peer_port: 2888
+zookeeper_election_port: 3888
+
+zookeeper_nodes :
+  - { id: 1, host: "zk-kafka-1", ip: "192.168.10.20" }
+  - { id: 2, host: "zk-kafka-2", ip: "192.168.10.21" }
+  - { id: 3, host: "zk-kafka-3", ip: "192.168.10.22" }
+
+zookeeper_hadoop_nodes:
+  - { id: 1, host: "zk-kafka-1", ip: "192.168.10.20" }
+  - { id: 2, host: "zk-kafka-2", ip: "192.168.10.21" }
+  - { id: 3, host: "zk-kafka-3", ip: "192.168.10.22" }
+  - { id: 4, host: "namenode", ip: "192.168.10.10" }
+  - { id: 5, host: "datanode1", ip: "192.168.10.11" }
+  - { id: 6, host: "datanode2", ip: "192.168.10.12" }

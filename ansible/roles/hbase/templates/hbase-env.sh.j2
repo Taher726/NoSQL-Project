@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+# Java home
+export JAVA_HOME={{ java_home }}
+
+# HBase directories
+export HBASE_HOME={{ hbase_home }}
+export HBASE_CONF_DIR={{ hbase_conf_dir }}
+export HBASE_LOG_DIR={{ hbase_log_dir }}
+
+# Use external Zookeeper (not HBase-managed)
+export HBASE_MANAGES_ZK=false
+
+# Hadoop config
+export HADOOP_HOME={{ hadoop_home }}
+export HADOOP_CONF_DIR={{ hadoop_conf_dir }}
+
+# JVM options
+export HBASE_HEAPSIZE=1G
+export HBASE_OPTS="-XX:+UseG1GC"
+
+# PID directory
+export HBASE_PID_DIR=/tmp/hbase

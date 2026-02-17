@@ -1,0 +1,25 @@
+# Hadoop version and donwload URL
+hadoop_version: "3.3.6"
+hadoop_download_url: "https://downloads.apache.org/hadoop/common/hadoop-3.3.6/hadoop-3.3.6.tar.gz"
+
+# installation paths
+hadoop_home: "/opt/hadoop"
+hadoop_config_dir: "{{ hadoop_home }}/etc/hadoop"
+
+# Java settings
+java_home: "/usr/lib/jvm/java-8-openjdk-amd64"
+
+# Hadoop user
+hadoop_user: "hadoop"
+hadoop_group: "hadoop"
+
+# HDFS directories
+hdfs_namenode_dir: "/home/hadoop/hadoop_data/hdfs/namenode"
+hdfs_datanode_dir: "/home/hadoop/hadoop_data/hdfs/datanode"
+
+# Master node IP
+hadoop_master_ip: "192.168.10.10"
+hadoop_master_hostname: "namenode"
+
+# Replication factor
+hdfs_replication: 2

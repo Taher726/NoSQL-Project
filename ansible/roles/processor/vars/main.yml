@@ -1,0 +1,5 @@
+grafana_port: 3000
+
+#Grafana dashboard credentials
+grafana_admin_user: admin
+grafana_admin_password: admin

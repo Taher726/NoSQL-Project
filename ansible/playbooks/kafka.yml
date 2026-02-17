@@ -1,0 +1,28 @@
+- name: Install Kafka on Kafka hosts
+  hosts: kafka
+  become: yes
+
+  pre_tasks:
+    - name: Wait for SSH connectivity
+      wait_for_connection:
+        timeout: 60
+
+    - name: Ensure Zookeeper reachable from control host (quick check)
+      command: "bash -c 'echo ruok | nc -w 2 zk-kafka-1 2181 || true'"
+      register: zk_check
+      changed_when: false
+      failed_when: false
+
+  roles:
+    - kafka
+
+  post_tasks:
+    - name: List Kafka topics (sanity)
+      command: "{{ kafka_symlink }}/bin/kafka-topics.sh --bootstrap-server {{ ansible_host }}:{{ listeners_port }} --list"
+      register: topics
+      changed_when: false
+      failed_when: false
+
+    - name: Show topics output
+      debug:
+        msg: "Topics on {{ inventory_hostname }}: {{ topics.stdout_lines }}"

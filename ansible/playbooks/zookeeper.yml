@@ -1,0 +1,41 @@
+- name: Setup Zookeeper cluster
+  hosts: zookeeper
+  become: yes
+
+  pre_tasks:
+    - name: Wait for system to be ready
+      wait_for_connection:
+        timeout: 60
+    
+    - name: Gather facts
+      setup:
+    
+  roles: 
+    - zookeeper
+
+  post_tasks:
+    - name: Wait for Zookeeper to start
+      wait_for:
+        port: 2181
+        delay: 5
+        timeout: 60
+
+    - name: Check Zookeeper status
+      command: "{{ zookeeper_home }}/bin/zkServer.sh status"
+      become: yes
+      become_user: zookeeper
+      register: zk_status
+      changed_when: false
+
+    - name: Display Zookeeper status
+      debug:
+        msg: |
+          Zookeeper status on {{ inventory_hostname }}:
+          {{ zk_status. stdout }}
+          
+          Zookeeper cluster is ready!
+          
+          To verify the cluster:
+            - Connect: zkCli. sh -server zk-kafka-1:2181
+            - Check status: echo stat | nc localhost 2181
+            - Check if leader: echo srvr | nc localhost 2181

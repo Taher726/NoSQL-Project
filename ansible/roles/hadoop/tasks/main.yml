@@ -1,0 +1,201 @@
+# 1. Install Java 8
+- name: Install OpenJDK 8
+  apt:
+    name: openjdk-8-jdk
+    # state: present ensures that the item exists, If it’s not already installed/created, Ansible will install or create it. If it already exists, Ansible does nothing (idempotent behavior).
+    state: present
+    # update_cache: yes means run apt-get update before installing packages
+    update_cache: yes
+
+# 2. Create Hadoop user and group
+- name: Create Hadoop Group
+  group:
+    name: "{{ hadoop_group }}"
+    state: present
+
+- name: Create Hadoop user
+  user:
+    name: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    # Set the user's login shell to /bin/bash 
+    shell: /bin/bash
+    create_home: yes
+    state: present
+
+# 3. Setup SSH keys for hadoop user (passwordless SSH)
+- name: Create .ssh directory for hadoop user
+  file:
+    path: "/home/{{ hadoop_user }}/.ssh"
+    state: directory
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    mode: '0700'
+
+- name: Generate SSH key on NameNode manually
+  command: >
+    ssh-keygen -t rsa -f /home/{{ hadoop_user }}/.ssh/id_rsa -q -N ""
+  args:
+    creates: "/home/{{ hadoop_user }}/.ssh/id_rsa"
+  become: yes
+  become_user: "{{ hadoop_user }}"
+  when: inventory_hostname == 'hadoop-master'
+
+- name: Fetch public key from master
+  slurp:
+    src: "/home/{{ hadoop_user }}/.ssh/id_rsa.pub"
+  register: master_public_key
+  when: inventory_hostname == 'hadoop-master'
+
+- name: Set fact for master public key
+  set_fact:
+    hadoop_master_pubkey: "{{ hostvars['hadoop-master'].master_public_key.content | b64decode }}"
+  when:
+    - "'master_public_key' in hostvars['hadoop-master']"
+    - "'content' in hostvars['hadoop-master'].master_public_key"
+
+- name: Add master public key to all nodes
+  authorized_key:
+    user: "{{ hadoop_user }}"
+    key: "{{ hadoop_master_pubkey }}"
+    state: present
+  when: hadoop_master_pubkey is defined
+
+# 4. Setup /etc/hosts for all nodes
+- name: Add cluster hosts to /etc/hosts
+  lineinfile:
+    path: /etc/hosts
+    line: "{{ item }}"
+    state: present
+  loop:
+    - "192.168.10.10 namenode"
+    - "192.168.10.11 datanode1"
+    - "192.168.10.12 datanode2"
+
+# 5. Download and extract Hadoop
+- name: Create Hadoop installation directory
+  file:
+    path: "{{ hadoop_home }}"
+    state: directory
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+
+- name: Download Hadoop
+  get_url:
+    url: "{{ hadoop_download_url }}"
+    dest: "/tmp/hadoop-{{ hadoop_version }}.tar.gz"
+    mode: "0644"
+
+- name: Extract Hadoop
+  unarchive:
+    src: "/tmp/hadoop-{{ hadoop_version }}.tar.gz"
+    dest: "/opt"
+    remote_src: yes
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    creates: "/opt/hadoop-{{ hadoop_version }}"
+
+- name: Create symlink to Hadoop home
+  file:
+    src: "/opt/hadoop-{{ hadoop_version }}"
+    dest: "{{ hadoop_home }}"
+    state: link
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    force: yes
+
+# 6. Configure environment variables
+- name: Set Hadoop environment variables
+  blockinfile:
+    path: "/home/{{ hadoop_user }}/.bashrc"
+    block: |
+      export JAVA_HOME={{ java_home }}
+      export HADOOP_HOME={{ hadoop_home }}
+      export HADOOP_CONF_DIR={{ hadoop_config_dir }}
+      export PATH=$PATH:$HADOOP_HOME/bin:$HADOOP_HOME/sbin
+    marker: "# {mark} HADOOP ENVIRONMENT"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+
+- name: Set JAVA_HOME in hadoop-end.sh
+  lineinfile:
+    path: "{{ hadoop_config_dir }}/hadoop-env.sh"
+    regexp: '^export JAVA_HOME='
+    line: "export JAVA_HOME={{ java_home }}"
+    state: present
+
+# 7. Create HDFS directories
+- name: Create HDFS namenode directory (master only)
+  file:
+    path: "{{ hdfs_namenode_dir }}"
+    state: directory
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    mode: '0755'
+  when: inventory_hostname == 'hadoop-master'
+
+- name: Create HDFS datanode directory (all nodes)
+  file:
+    path: "{{ hdfs_datanode_dir }}"
+    state: directory
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+    mode: '0755'
+
+# 8. Deploy configuration files
+- name: Deploy core-site.xml
+  template:
+    src: core-site.xml.j2
+    dest: "{{ hadoop_config_dir }}/core-site.xml"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+  notify: Restart Hadoop
+
+- name: Deploy hdfs-site.xml
+  template:
+    src: hdfs-site.xml.j2
+    dest: "{{ hadoop_config_dir }}/hdfs-site.xml"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}"
+
+- name: Deploy mapred-site.xml
+  template:
+    src: mapred-site.xml.j2
+    dest: "{{ hadoop_config_dir }}/mapred-site.xml"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}" 
+
+- name: Deploy yarn-site.xml
+  template:
+    src: yarn-site.xml.j2
+    dest: "{{ hadoop_config_dir }}/yarn-site.xml"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}" 
+
+- name: Deploy masters
+  template:
+    src: masters.j2
+    dest: "{{ hadoop_config_dir }}/masters"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}" 
+
+- name: Deploy workers
+  template:
+    src: workers.j2
+    dest: "{{ hadoop_config_dir }}/workers"
+    owner: "{{ hadoop_user }}"
+    group: "{{ hadoop_group }}" 
+
+# 9. Format namenode (only on master, only once)
+- name: Check if namenode is formatted
+  stat:
+    path: "{{ hdfs_namenode_dir }}/current"
+  register: namenode_formatted
+  when: inventory_hostname == 'hadoop-master'
+
+- name: Format HDFS namenode
+  command: "{{ hadoop_home }}/bin/hdfs namenode -format -force"
+  become: yes
+  become_user: "{{ hadoop_user }}"
+  when: 
+    - inventory_hostname == 'hadoop-master'
+    - not namenode_formatted.stat.exists

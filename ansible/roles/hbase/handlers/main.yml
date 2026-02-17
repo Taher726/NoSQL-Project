@@ -1,0 +1,3 @@
+- name: Restart HBase
+  debug:
+    msg: "HBase configuration changed.  Restart services manually if needed."

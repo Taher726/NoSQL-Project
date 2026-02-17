@@ -1,0 +1,30 @@
+# HBase version and download url
+hbase_version: "2.2.7"
+hbase_download_url: "https://archive.apache.org/dist/hbase/2.2.7/hbase-2.2.7-bin.tar.gz"
+
+# Installation paths
+hbase_home: "/opt/hbase"
+hbase_conf_dir: "{{ hbase_home }}/conf"
+hbase_log_dir: "/var/log/hbase"
+hbase_tmp_dir: "/tmp/hbase"
+
+# Java and Hadoop settings
+java_home: "/usr/lib/jvm/java-8-openjdk-amd64"
+hadoop_home: "/opt/hadoop"
+hadoop_conf_dir: "{{ hadoop_home }}/etc/hadoop"
+
+# HBase user
+hbase_user: "hadoop"
+hbase_group: "hadoop"
+
+# HBase Master
+hbase_master_ip: "192.168.10.10"
+hbase_master_hostname: "namenode"
+
+# HBase RegionServers
+hbase_regionservers:
+  - "datanode1"
+  - "datanode2"
+
+# HBase ports
+hbase_master_info_port: 16010

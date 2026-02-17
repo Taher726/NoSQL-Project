@@ -1,0 +1,23 @@
+# Prometheus version and download url
+prometheus_version: "2.47.0"
+prometheus_download_url: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
+
+# Prometheus directories
+prometheus_home: "/opt/prometheus"
+prometheus_config_dir: "/etc/prometheus"
+prometheus_data_dir: "/var/lib/prometheus"
+
+# Prometheus user and group
+prometheus_user: "prometheus"
+prometheus_group: "prometheus"
+
+prometheus_port: 9090
+
+# Scrape interval (How often prometheus collects metrics)
+prometheus_scrape_interval: "5s"
+
+# Targets to scrape (your NLP processor will expose metrics on port 8000)
+prometheus_targets:
+  - name: "nlp_processor"
+    host: "localhost"
+    port: 8000

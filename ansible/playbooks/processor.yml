@@ -1,0 +1,47 @@
+- name: Install Grafana
+  hosts: processor
+  become: yes
+
+  pre_tasks:
+    - name: Wait for the system to be ready
+      wait_for_connection:
+        timeout: 60
+    
+    - name: Gather facts
+      setup:
+  
+  roles:
+    - prometheus
+    - processor
+  
+  post_tasks:
+    - name: Display setup info
+      debug: 
+        msg:  |
+          ✅ Processor VM setup complete!
+          
+          ============================================
+          PROMETHEUS
+          ============================================
+          URL: http://localhost:9090
+          Config: /etc/prometheus/prometheus.yml
+          
+          Verify: curl http://localhost:9090/api/v1/status/config
+          
+          ============================================
+          GRAFANA
+          ============================================
+          URL: http://localhost:3000
+          Username: admin
+          Password: admin
+          
+          Prometheus data source:  ✅ Auto-configured
+          
+          ============================================
+          ARCHITECTURE
+          ============================================
+          
+          Kafka ──▶ NLP Processor ──┬──▶ HBase (storage)
+                   (port 8000)      │
+                                    └──▶ Prometheus ──▶ Grafana
+                                        (port 9090)    (port 3000)

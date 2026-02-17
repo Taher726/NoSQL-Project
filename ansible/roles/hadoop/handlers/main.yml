@@ -1,0 +1,3 @@
+- name: Restart Hadoop
+  debug:
+    msg: "Hadoop configuration changed.  Restart services manually after initial setup."

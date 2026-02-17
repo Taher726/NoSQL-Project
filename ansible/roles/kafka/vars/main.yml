@@ -1,0 +1,25 @@
+# Kafka version and download url
+kafka_version: "3.3.2"
+kafka_download_url: "https://archive.apache.org/dist/kafka/3.3.2/kafka_2.12-3.3.2.tgz"
+
+# Java settings
+java_home: "/usr/lib/jvm/java-8-openjdk-amd64"
+
+# Installation path
+kafka_path: "/opt/kafka"
+
+# Kafka user
+kafka_user: "kafka"
+kafka_group: "kafka"
+
+# Kafka directories
+kafka_log_dir: "var/log/kafka"
+kafka_data_dir: "/var/lib/kafka"
+
+# Zookeeper quorum
+zookeeper_quorum: "zk-kafka-1:2181,zk-kafka-2:2181,zk-kafka-3:2181"
+
+# Kafka defaults
+num_partitions: 3
+default_replication_factor: 2
+listeners_port: 9092

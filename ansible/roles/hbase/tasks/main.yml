@@ -1,0 +1,120 @@
+# 1. Add Zookeeper hosts to /etc/hosts
+- name: Add Zookeeper hosts to /etc/hosts
+  lineinfile:
+    path: "/etc/hosts"
+    line: "{{ item }}"
+    state: present
+  loop:
+    - "192.168.10.20 zk-kafka-1"
+    - "192.168.10.21 zk-kafka-2"
+    - "192.168.10.22 zk-kafka-3"
+
+# 2. Create required directories
+- name: Create HBase directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    mode: "0755"
+  loop:
+    - "{{ hbase_log_dir }}"
+    - "{{ hbase_tmp_dir }}"
+
+# 3. Dowload and extract HBase
+- name: Download HBase
+  get_url:
+    url: "{{ hbase_download_url }}"
+    dest: "/tmp/hbase-{{ hbase_version }}-bin.tar.gz"
+    mode: "0644"
+  register: hbase_download
+
+- name: Extract HBase
+  unarchive:
+    src: "/tmp/hbase-{{ hbase_version }}-bin.tar.gz"
+    dest: "/opt"
+    remote_src: yes
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    creates: "/opt/hbase-{{ hbase_version }}"
+  
+- name: Create symlink to hbase home
+  file:
+    src: "/opt/hbase-{{ hbase_version }}"
+    dest: "{{ hbase_home }}"
+    state: link
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    force: yes
+
+# 4. Set ownership
+- name: Set HBase directory ownership
+  file:
+    path: "/opt/hbase-{{ hbase_version }}"
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    recurse: yes
+
+# 5. Configure environment variables
+- name: Set HBase environment variables
+  blockinfile:
+    path: "/home/{{ hbase_user }}/.bashrc"
+    block: |
+      export HBASE_HOME={{ hbase_home }}
+      expot PATH=$PATH:$HBASE_HOME/bin
+    marker: "# {mark} HBASE ENVIRONMENT"
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+
+# 6. Deploy HBase configuration files
+- name: Deploy hbase-env.sh 
+  template:
+    src: hbase-env.sh.j2
+    dest: "{{ hbase_conf_dir }}/hbase-env.sh"
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    mode: "0755"
+  notify: Restart HBase
+
+- name: Deploy hbase-site.xml
+  template:
+    src: "hbase-site.xml.j2"
+    dest: "{{ hbase_conf_dir }}/hbase-site.xml"
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    mode: "0644"
+  notify: Restart HBase
+
+- name: Deploy regionservers file
+  template:
+    src: "regionservers.j2"
+    dest: "{{ hbase_conf_dir }}/regionservers"
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    mode: "0644"
+  notify: Restart HBase
+
+# 7. Create symlink to Hadoop config (HBase needs core-site.xml and hdfs-site.xml)
+- name: Link Hadoop core-site.xml file
+  file:
+    src: "{{ hadoop_conf_dir }}/core-site.xml"
+    dest: "{{ hbase_conf_dir }}/core-site.xml"
+    state: link
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    force: yes
+
+- name: Link Hadoop hdfs-site.xml file
+  file:
+    src: "{{ hadoop_conf_dir }}/hdfs-site.xml"
+    dest: "{{ hbase_conf_dir }}/hdfs-site.xml"
+    state: link
+    owner: "{{ hbase_user }}"
+    group: "{{ hbase_group }}"
+    force: yes
+
+# 8. Start HBase service
+#- name: Start HBase service using start-hbase.sh
+#  command: "{{ hbase_home }}/bin/start-hbase.sh"
+#  become: yes
+#  become_user: "{{ hbase_user }}"

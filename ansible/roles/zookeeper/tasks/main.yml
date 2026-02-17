@@ -1,0 +1,114 @@
+# 1. Install Java 8
+- name: Install OpenJDK 8
+  apt:
+    name: openjdk-8-jdk
+    state: present
+    update_cache: yes
+
+# 2. Create Zookeeper user and group
+- name: Create Zookeeper group
+  group:
+    name: "{{ zookeeper_group }}"
+    state: present
+
+- name: Create Zookeeper user
+  user:
+    name: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    # Set the user's login shell to /bin/bash 
+    shell: /bin/bash
+    create_home: yes
+    # Create a system user instead of a normal user
+    system: yes
+    state: present
+
+# 3. Setup /etc/hosts for all zookeeper nodes
+- name: Setup /etc/hosts for all nodes
+  lineinfile:
+    path: "/etc/hosts"
+    line: "{{ item.ip }} {{ item.host }}"
+    state: present
+  loop: "{{ zookeeper_hadoop_nodes }}"
+
+# 4. Create required directories
+- name: Create Zookeeper directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_log_dir }}"
+    - "/opt"
+
+# 5. Download and extract Zookeeper
+- name: Download Zookeepr
+  get_url:
+    url: "{{ zookeeper_download_url }}"
+    dest: "/tmp/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+    mode: "0644"
+
+- name: Extract Zookeeper
+  unarchive:
+    src: "/tmp/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+    dest: "/opt"
+    remote_src: yes
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    creates: "/opt/apache-zookeeper-{{ zookeeper_version }}-bin"
+
+- name: Create symlink for Zookeeper
+  # file is called Ansible Module, each module has its own parameters
+  file:
+    src: "/opt/apache-zookeeper-{{ zookeeper_version }}-bin"
+    dest: "{{ zookeeper_home }}"
+    # This tells Ansible to create a symbolic link 
+    state: link
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    # This tells Ansible to overwrite the destination if already exists
+    force: yes
+
+# 6. Configure environment variables
+- name: Set Zookeeper environment variables
+  blockinfile:
+    path: "/home/{{ zookeeper_user }}/.bashrc"
+    block: |
+      export JAVA_HOME={{ java_home }}
+      export ZOOKEEPER_HOME={{ zookeeper_home }}
+      export PATH=$PATH:$ZOOKEEPER_HOME/bin
+    marker: "# {mark} ZOOKEEPER ENVIRONMENT"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+
+# 7. Create myid file (Unique for each node)
+- name: Create myid file
+  template:
+    src: myid.j2
+    dest: "{{ zookeeper_data_dir }}/myid"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+
+# 8. Deploy zoo.cfg configuration
+- name: Deploy zoo.cfg file
+  template: 
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_home }}/conf/zoo.cfg"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  #notify: Restart Zookeeper
+
+# 9. Start and enable Zookeeper
+#- name: Reload systemd daemon
+#  systemd:
+#    daemon_reload: yes
+
+- name: Start Zookeeper using zkServer.sh
+  command: "{{ zookeeper_home }}/bin/zkServer.sh start"
+  become: yes
+  become_user: "{{ zookeeper_user }}"
+  #when: inventory_hostname == "hadoop-master"

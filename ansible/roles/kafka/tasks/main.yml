@@ -1,0 +1,90 @@
+- name: Ensure jdk is installed
+  apt:
+    name: openjdk-8-jdk
+    state: present
+    update_cache: yes
+
+- name: Create Kafka group
+  group:
+    name: "{{ kafka_group }}"
+    state: present
+
+- name: Create Kafka user
+  user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    shell: "/bin/bash"
+    create_home: yes
+    system: yes
+    state: present
+
+- name: Create Kafka directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  loop:
+    - "{{ kafka_log_dir }}"
+    - "{{ kafka_data_dir }}"
+
+- name: Download Kafka
+  get_url:
+    url: "{{ kafka_download_url }}"
+    dest: "/tmp/kafka_{{ kafka_version }}.tgz"
+    mode: "0644"
+
+- name: Extract Kafka
+  unarchive:
+    src: "/tmp/kafka_{{ kafka_version }}.tgz"
+    dest: "/opt"
+    remote_src: yes
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    creates: "/opt/kafka_2.12-{{ kafka_version }}"
+
+- name: Create symlink
+  file:
+    src: "kafka_2.12-{{ kafka_version }}"
+    dest: "{{ kafka_path }}"
+    state: link
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    force: yes
+
+- name: Ensure ownership of Kafka installation directory
+  file:
+    path: "/opt/kafka_2.12-{{ kafka_version }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    recurse: yes
+
+- name: Add Kafka to .bashrc
+  blockinfile:
+    path: "/home/{{ kafka_user }}/.bashrc"
+    block: |
+      export KAFKA_HOME={{ kafka_path }}
+      export PATH=$PATH:$KAFKA_HOME/bin
+    marker: "# {mark} ZOOKEEPER ENVIRONMENT"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+
+- name: Determine broker id from inventory (zk_id) or fail
+  set_fact:
+    kafka_broker_id: "{{ hostvars[inventory_hostname].zk_id | int }}"
+  failed_when: hostvars[inventory_hostname].zk_id is not defined
+  tags: always
+
+- name: Deploy server.properties 
+  template:
+    src: server.properties.j2
+    dest: "{{ kafka_path }}/config/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0644'
+
+- name: Start Kafka service
+  command: "{{ kafka_path }}/bin/kafka-server-start.sh -daemon ./config/server.properties"
+  become: yes
+  become_user: "{{ kafka_user }}"

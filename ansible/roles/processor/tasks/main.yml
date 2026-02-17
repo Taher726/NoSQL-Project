@@ -1,0 +1,85 @@
+# 1. Install dependencies
+- name: Install dependencies
+  apt:
+    name:
+      - apt-transport-https
+      - software-properties-common
+      - wget
+      - curl
+    state: present
+    update_cache: yes
+
+# 2. Import the GPG key
+- name: Ensure keyring directory exists
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download Grafana GPG key
+  get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /tmp/grafana.gpg.key
+    mode: "0644"
+
+- name: Convert GPG key to dearmored format
+  command: gpg --dearmor -o /etc/apt/keyrings/grafana.gpg /tmp/grafana.gpg.key
+  args:
+    creates: /etc/apt/keyrings/grafana.gpg
+
+# 3. Add a repository for stable release
+- name: Add Grafana APT repository (stable)
+  copy:
+    dest: /etc/apt/sources.list.d/grafana.list
+    content: |
+      deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main
+    owner: root
+    group: root
+    mode: '0644'
+
+# 4. Update packages
+- name: Update apt cache
+  apt:
+    update_cache: yes
+
+# 5. Install Grafana OSS
+- name: Install Grafana OSS
+  apt:
+    name: grafana
+    state: present
+
+# 6. Start and enable Grafana
+- name: Start and enable Grafana
+  systemd: 
+    name: grafana-server
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+# 7. Wait for Grafana to be ready
+- name: Wait for Grafana to start
+  wait_for: 
+    port: "{{ grafana_port }}"
+    delay: 5
+    timeout: 60
+
+# 8. Add Prometheus data source to Grafana
+- name: Add Prometheus data source
+  uri:
+    url:  "http://localhost:{{ grafana_port }}/api/datasources"
+    method: POST
+    user: "{{ grafana_admin_user }}"
+    password: "{{ grafana_admin_password }}"
+    force_basic_auth:  yes
+    body_format: json
+    body:
+      name:  "Prometheus"
+      type: "prometheus"
+      url: "http://localhost:9090"
+      access:  "proxy"
+      isDefault: true
+    status_code: [200, 409]  # 409 means already exists
+  register: datasource_result
+  changed_when: datasource_result.status == 200

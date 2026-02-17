@@ -1,0 +1,100 @@
+# 1. Create prometheus user and group
+- name: Create Prometheus group
+  group:
+    name: "{{ prometheus_group }}"
+    state: present
+
+- name: Create Prometheus user
+  user:
+    name: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    shell: "/bin/false"
+    system: yes
+    create_home: no
+    state: present
+
+# 2. Create directories
+- name: Create Prometheus directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    mode: "0755"
+  loop:
+    - "{{ prometheus_home }}"
+    - "{{ prometheus_config_dir }}"
+    - "{{ prometheus_data_dir }}"
+
+# 3. Download and extract Prometheus
+- name: Download Prometheus
+  get_url:
+    url: "{{ prometheus_download_url }}"
+    dest: "/tmp/prometheus-{{ prometheus_version }}.tar.gz"
+    mode: "0644"
+
+- name: Extract Prometheus
+  unarchive:
+    src: "/tmp/prometheus-{{ prometheus_version }}.tar.gz"
+    dest: "/tmp"
+    remote_src: yes
+    creates: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64"
+
+# 4. Copy binaries
+- name: Copy Prometheus binaries
+  copy:
+    src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    remote_src: yes
+    owner: "{{ prometheus_user }}"
+    group:  "{{ prometheus_group }}"
+    mode: '0755'
+  loop: 
+    - prometheus
+    - promtool
+
+# 5. Copy console files
+- name: Copy console templates
+  copy: 
+    src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
+    dest: "{{ prometheus_config_dir }}/{{ item }}"
+    remote_src: yes
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+  loop:
+    - consoles
+    - console_libraries
+
+# 6. Deploy Prometheus configuration
+- name: Deploy prometheus.yml
+  template:
+    src: prometheus.yml.j2
+    dest: "{{ prometheus_config_dir }}/prometheus.yml"
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    mode: "0644"
+
+# 7. Deploy systemd service
+- name: Deploy Prometheus systemd service
+  template:
+    src:  prometheus.service.j2
+    dest:  /etc/systemd/system/prometheus.service
+    mode: '0644'
+
+# 8. Start and enable Prometheus
+- name:  Reload systemd
+  systemd: 
+    daemon_reload:  yes
+
+- name:  Start and enable Prometheus
+  systemd:
+    name: prometheus
+    state: started
+    enabled: yes
+
+# 9. Wait for Prometheus to be ready
+- name:  Wait for Prometheus to start
+  wait_for: 
+    port: "{{ prometheus_port }}"
+    delay:  5
+    timeout: 60

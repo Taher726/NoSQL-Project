@@ -1,0 +1,25 @@
+- name: Setup HBase Cluster
+  hosts: hbase_cluster
+  become: yes
+
+  pre_tasks:
+    - name: Wait for system to be ready
+      wait_for_connection:
+        timeout: 60
+  
+  roles:
+    - hbase
+
+  post_tasks:
+    - name: Display completion message
+      debug:
+        msg: |
+          HBase installation complete on {{ inventory_hostname }}!
+          
+          To start the cluster, SSH to hadoop-master and run:
+            sudo su - hbase
+            start-hbase.sh in /bin
+          
+          Web UIs:
+            - HBase master: http://192.168.10.10:16010
+      when: inventory_hostname == 'hadoop-master'
